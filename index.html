@@ -272,9 +272,10 @@
 			left: 50%;
 			transform: translateX(-50%);
 			z-index: 20;
-			width: 38px;
+			min-width: 38px;
 			height: 34px;
-			padding: 0;
+			padding: 0 9px;
+			gap: 6px;
 			align-items: center;
 			justify-content: center;
 			border: 1px solid rgba(227, 204, 148, 0.55);
@@ -284,15 +285,28 @@
 			opacity: 0.62;
 			cursor: pointer;
 			touch-action: manipulation;
-			transition: opacity 0.15s ease, background 0.15s ease;
+			transition: opacity 0.15s ease, background 0.15s ease, padding 0.5s ease;
 		}
 		#fullscreen-btn.ready { display: inline-flex; }
+		#fullscreen-btn .fs-label {
+			font-size: 12px;
+			font-weight: 600;
+			letter-spacing: 0.05em;
+			white-space: nowrap;
+			max-width: 90px;
+			opacity: 1;
+			overflow: hidden;
+			pointer-events: none;
+			transition: max-width 0.6s ease, opacity 0.6s ease;
+		}
+		#fullscreen-btn.label-hidden { padding: 0; }
+		#fullscreen-btn.label-hidden .fs-label { max-width: 0; opacity: 0; }
 		#fullscreen-btn:hover, #fullscreen-btn:focus-visible, #fullscreen-btn:active {
 			opacity: 1;
 			background: rgba(34, 27, 64, 0.9);
 			outline: none;
 		}
-		#fullscreen-btn svg { width: 16px; height: 16px; pointer-events: none; }
+		#fullscreen-btn svg { width: 16px; height: 16px; flex: 0 0 auto; pointer-events: none; }
 
 		@media (max-height: 420px) {
 			.loading-frame { padding: 14px 20px; border-radius: 12px; }
@@ -387,10 +401,11 @@
 		</div>
 	</div>
 
-	<button type="button" id="fullscreen-btn" title="Toggle fullscreen" aria-label="Toggle fullscreen">
+	<button type="button" id="fullscreen-btn" title="Fullscreen" aria-label="Fullscreen" aria-pressed="false">
 		<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 			<path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>
 		</svg>
+		<span class="fs-label" id="fullscreen-label">Fullscreen</span>
 	</button>
 
 	<div id="notice" role="alert">
@@ -436,7 +451,7 @@
 
 	<script src="index.js"></script>
 	<script>
-		const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":18324548,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+		const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":18335384,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 		const GODOT_THREADS_ENABLED = false;
 
 		// Debug web builds (head_include sets window.ECHO_ALLOW_URL_ARGS) accept `?args=--story=town`.
@@ -504,13 +519,34 @@
 				if (ev.key === 'Escape' && credits.classList.contains('visible')) closeCredits();
 			});
 
+			// Fullscreen only exists where the browser actually allows element fullscreen
+			// (desktop, Android, iPad). iPhone Safari has no element Fullscreen API: hide the icon
+			// and let GDScript hide the title menu's Fullscreen entry too.
+			function fullscreenAvailable() {
+				const root = document.documentElement;
+				const canvas = document.getElementById('canvas');
+				const request = (root && (root.requestFullscreen || root.webkitRequestFullscreen))
+					|| (canvas && (canvas.requestFullscreen || canvas.webkitRequestFullscreen));
+				const enabled = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+				return !!(enabled && request);
+			}
+			window.echoFullscreenAvailable = fullscreenAvailable();
+			let fullscreenLabelTimer = 0;
+			function revealFullscreenLabel() {
+				fullscreenBtn.classList.remove('label-hidden');
+				if (fullscreenLabelTimer) clearTimeout(fullscreenLabelTimer);
+				fullscreenLabelTimer = setTimeout(function () {
+					fullscreenBtn.classList.add('label-hidden');
+				}, 4500);
+			}
 			function updateFullscreenButton() {
 				const active = !!(document.fullscreenElement || document.webkitFullscreenElement);
 				fullscreenBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
-				fullscreenBtn.title = active ? 'Exit fullscreen' : 'Toggle fullscreen';
-				fullscreenBtn.setAttribute('aria-label', fullscreenBtn.title);
+				fullscreenBtn.title = 'Fullscreen';
+				fullscreenBtn.setAttribute('aria-label', 'Fullscreen');
 			}
 			window.echoToggleFullscreen = function () {
+				if (!fullscreenAvailable()) return;
 				const root = document.documentElement;
 				const active = !!(document.fullscreenElement || document.webkitFullscreenElement);
 				try {
@@ -521,9 +557,11 @@
 							if (p && p.catch) p.catch(function () {});
 						}
 					} else {
-						const request = root.requestFullscreen || root.webkitRequestFullscreen;
+						const request = root.requestFullscreen || root.webkitRequestFullscreen
+							|| document.getElementById('canvas').requestFullscreen
+							|| document.getElementById('canvas').webkitRequestFullscreen;
 						if (request) {
-							const p = request.call(root, { navigationUI: 'hide' });
+							const p = request.call(root.requestFullscreen || root.webkitRequestFullscreen ? root : document.getElementById('canvas'), { navigationUI: 'hide' });
 							if (p && p.catch) p.catch(function (err) { console.warn('Fullscreen request failed', err); });
 						}
 					}
@@ -535,7 +573,7 @@
 				window.echoToggleFullscreen();
 			});
 			window.echoSetFullscreenButtonVisible = function (visible) {
-				fullscreenBtn.style.display = visible ? '' : 'none';
+				fullscreenBtn.style.display = (visible && fullscreenAvailable()) ? '' : 'none';
 			};
 			document.addEventListener('fullscreenchange', updateFullscreenButton);
 			document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
@@ -557,7 +595,12 @@
 				text.textContent = '100%';
 				loading.classList.add('is-hidden');
 				setTimeout(function () { loading.style.display = 'none'; }, 650);
-				fullscreenBtn.classList.add('ready');
+				if (fullscreenAvailable()) {
+					fullscreenBtn.classList.add('ready');
+					revealFullscreenLabel();
+				} else {
+					fullscreenBtn.style.display = 'none';
+				}
 				window.__echoReady = true;
 				window.__echoUnlockAudio();
 			}, function (err) {

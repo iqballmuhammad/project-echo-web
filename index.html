@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
+	<meta name="theme-color" content="#0b0918">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="mobile-web-app-capable" content="yes">
+	<title>Project Echo</title>
+	<link rel="icon" type="image/png" href="index.icon.png">
+	<style>
+		:root {
+			--navy: #0b0918;
+			--navy-2: #16122a;
+			--navy-3: #211b3d;
+			--gold: #e3cc94;
+			--gold-bright: #f9d98a;
+			--text: #f2eddc;
+			--muted: #b8b19f;
+		}
+		* { box-sizing: border-box; }
+		html, body {
+			margin: 0;
+			padding: 0;
+			border: 0;
+			width: 100%;
+			height: 100%;
+			background: var(--navy);
+			color: var(--text);
+			overflow: hidden;
+			touch-action: none;
+			-webkit-user-select: none;
+			user-select: none;
+			-webkit-touch-callout: none;
+			-webkit-tap-highlight-color: transparent;
+			font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+		}
+		#canvas {
+			display: block;
+			width: 100%;
+			height: 100%;
+			background: var(--navy);
+			outline: none;
+		}
+		#canvas:focus { outline: none; }
+
+		/* --- Loading screen ------------------------------------------------------------- */
+		#loading {
+			position: fixed;
+			inset: 0;
+			z-index: 30;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 0;
+			padding: 24px;
+			text-align: center;
+			background:
+				radial-gradient(ellipse 70% 55% at 50% 38%, rgba(76, 58, 128, 0.55), rgba(11, 9, 24, 0) 70%),
+				radial-gradient(ellipse 50% 30% at 50% 100%, rgba(180, 128, 64, 0.18), rgba(11, 9, 24, 0) 70%),
+				linear-gradient(180deg, #0d0a1d 0%, #141026 55%, #0b0918 100%);
+			transition: opacity 0.55s ease;
+		}
+		#loading.is-hidden { opacity: 0; pointer-events: none; }
+		.loading-frame {
+			position: relative;
+			width: min(680px, 92vw);
+			padding: clamp(22px, 4.5vh, 46px) clamp(18px, 4vw, 48px);
+			border: 1px solid rgba(227, 204, 148, 0.32);
+			border-radius: 16px;
+			background: linear-gradient(180deg, rgba(22, 18, 42, 0.86), rgba(11, 9, 24, 0.9));
+			box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(249, 217, 138, 0.12);
+		}
+		.loading-frame::before,
+		.loading-frame::after {
+			content: "";
+			position: absolute;
+			top: 10px;
+			bottom: 10px;
+			width: 1px;
+			background: linear-gradient(180deg, transparent, rgba(227, 204, 148, 0.45), transparent);
+		}
+		.loading-frame::before { left: 8px; }
+		.loading-frame::after { right: 8px; }
+		.kicker {
+			margin: 0 0 10px;
+			font-size: clamp(10px, 1.6vh, 13px);
+			letter-spacing: 0.34em;
+			text-transform: uppercase;
+			color: var(--gold);
+			opacity: 0.85;
+		}
+		#loading h1 {
+			margin: 0;
+			font-size: clamp(34px, 9.5vh, 76px);
+			line-height: 1.02;
+			font-weight: 700;
+			letter-spacing: 0.12em;
+			color: var(--gold-bright);
+			text-shadow: 0 2px 0 #2a1a0c, 0 0 26px rgba(249, 217, 138, 0.28), 0 4px 18px rgba(0, 0, 0, 0.65);
+		}
+		.tagline {
+			margin: 12px 0 0;
+			font-size: clamp(12px, 1.9vh, 16px);
+			letter-spacing: 0.06em;
+			color: var(--muted);
+		}
+		.loading-rule {
+			width: min(340px, 72%);
+			height: 1px;
+			margin: clamp(16px, 3vh, 28px) auto clamp(14px, 2.4vh, 22px);
+			background: linear-gradient(90deg, transparent, rgba(227, 204, 148, 0.7), transparent);
+		}
+		.progress-row {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 14px;
+			width: 100%;
+		}
+		.progress-track {
+			position: relative;
+			flex: 1 1 auto;
+			max-width: 440px;
+			height: 14px;
+			padding: 0;
+			border: 1px solid rgba(227, 204, 148, 0.72);
+			border-radius: 999px;
+			background: rgba(5, 4, 12, 0.85);
+			overflow: hidden;
+			box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
+		}
+		#progress-fill {
+			width: 0%;
+			height: 100%;
+			border-radius: 999px;
+			background: linear-gradient(90deg, #b8893d 0%, #e3cc94 45%, #ffe7a6 100%);
+			box-shadow: 0 0 14px rgba(249, 217, 138, 0.55);
+			transition: width 0.18s ease;
+		}
+		#progress-text {
+			min-width: 48px;
+			text-align: right;
+			font-variant-numeric: tabular-nums;
+			font-size: clamp(12px, 1.8vh, 15px);
+			letter-spacing: 0.08em;
+			color: var(--gold-bright);
+		}
+		#progress-status {
+			margin: 10px 0 0;
+			min-height: 1.3em;
+			font-size: clamp(11px, 1.7vh, 14px);
+			letter-spacing: 0.1em;
+			color: var(--muted);
+		}
+		.loading-note {
+			margin: clamp(12px, 2.4vh, 22px) 0 0;
+			font-size: clamp(10px, 1.45vh, 12px);
+			color: rgba(184, 177, 159, 0.75);
+			letter-spacing: 0.03em;
+		}
+		.credits-link {
+			appearance: none;
+			border: 0;
+			background: none;
+			padding: 4px 6px;
+			font: inherit;
+			color: var(--gold);
+			text-decoration: underline;
+			text-underline-offset: 3px;
+			cursor: pointer;
+		}
+		.credits-link:hover, .credits-link:focus-visible { color: var(--gold-bright); outline: none; }
+
+		/* --- Error notice ---------------------------------------------------------------- */
+		#notice {
+			display: none;
+			position: fixed;
+			inset: 0;
+			z-index: 35;
+			align-items: center;
+			justify-content: center;
+			padding: 24px;
+			background: rgba(8, 6, 18, 0.92);
+		}
+		#notice.visible { display: flex; }
+		.notice-box {
+			max-width: 620px;
+			padding: 24px 28px;
+			border: 1px solid rgba(240, 120, 110, 0.65);
+			border-radius: 14px;
+			background: #1a1226;
+			text-align: left;
+		}
+		.notice-box h2 { margin: 0 0 10px; color: #ffb4a8; font-size: 20px; letter-spacing: 0.04em; }
+		#notice-text { margin: 0; white-space: pre-wrap; color: var(--text); line-height: 1.45; font-size: 14px; }
+
+		/* --- Credits modal --------------------------------------------------------------- */
+		#credits {
+			display: none;
+			position: fixed;
+			inset: 0;
+			z-index: 40;
+			align-items: center;
+			justify-content: center;
+			padding: 18px;
+			background: rgba(4, 3, 10, 0.78);
+			backdrop-filter: blur(3px);
+		}
+		#credits.visible { display: flex; }
+		.credits-panel {
+			width: min(760px, 94vw);
+			max-height: min(86vh, 760px);
+			overflow: auto;
+			padding: clamp(18px, 3vw, 30px) clamp(18px, 3.4vw, 36px);
+			border: 1px solid rgba(227, 204, 148, 0.65);
+			border-radius: 14px;
+			background: linear-gradient(180deg, #1a1532, #0e0b1f);
+			box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65);
+			text-align: left;
+			-webkit-overflow-scrolling: touch;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+		.credits-panel h2 {
+			margin: 0 0 4px;
+			color: var(--gold-bright);
+			font-size: clamp(20px, 3.4vw, 28px);
+			letter-spacing: 0.08em;
+		}
+		.credits-panel h3 {
+			margin: 18px 0 6px;
+			color: var(--gold);
+			font-size: 13px;
+			letter-spacing: 0.16em;
+			text-transform: uppercase;
+		}
+		.credits-panel p, .credits-panel li {
+			margin: 4px 0;
+			font-size: 13.5px;
+			line-height: 1.45;
+			color: var(--text);
+		}
+		.credits-panel ul { margin: 4px 0 0; padding-left: 20px; }
+		.credits-panel .muted { color: var(--muted); }
+		.credits-actions {
+			display: flex;
+			justify-content: flex-end;
+			margin-top: 18px;
+		}
+		.pill-button {
+			appearance: none;
+			min-height: 40px;
+			padding: 8px 20px;
+			border: 1px solid rgba(227, 204, 148, 0.8);
+			border-radius: 10px;
+			background: rgba(22, 18, 42, 0.95);
+			color: var(--gold-bright);
+			font: inherit;
+			font-size: 14px;
+			letter-spacing: 0.06em;
+			cursor: pointer;
+		}
+		.pill-button:hover, .pill-button:focus-visible { background: #2a2250; outline: none; }
+
+		/* --- Fullscreen toggle (direct DOM button: works in a mobile tap gesture) -------- */
+		#fullscreen-btn {
+			display: none;
+			position: fixed;
+			top: max(6px, env(safe-area-inset-top));
+			left: 50%;
+			transform: translateX(-50%);
+			z-index: 20;
+			width: 38px;
+			height: 34px;
+			padding: 0;
+			align-items: center;
+			justify-content: center;
+			border: 1px solid rgba(227, 204, 148, 0.55);
+			border-radius: 10px;
+			background: rgba(16, 13, 33, 0.62);
+			color: var(--gold-bright);
+			opacity: 0.62;
+			cursor: pointer;
+			touch-action: manipulation;
+			transition: opacity 0.15s ease, background 0.15s ease;
+		}
+		#fullscreen-btn.ready { display: inline-flex; }
+		#fullscreen-btn:hover, #fullscreen-btn:focus-visible, #fullscreen-btn:active {
+			opacity: 1;
+			background: rgba(34, 27, 64, 0.9);
+			outline: none;
+		}
+		#fullscreen-btn svg { width: 16px; height: 16px; pointer-events: none; }
+
+		@media (max-height: 420px) {
+			.loading-frame { padding: 14px 20px; border-radius: 12px; }
+			.kicker { margin-bottom: 4px; }
+			.tagline { margin-top: 5px; }
+			.loading-rule { margin: 8px auto 7px; }
+			#progress-status { margin-top: 5px; }
+			.loading-note { margin-top: 7px; }
+		}
+	</style>
+	<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+	<script>
+		// Capture every AudioContext the engine creates so the first tap/click/key can resume it.
+		// Browsers block audio autoplay until a user gesture; this unlocks music and SFX without a click.
+		(function () {
+			window.__echoAudioContexts = [];
+			var NativeAC = window.AudioContext || window.webkitAudioContext;
+			if (NativeAC) {
+				var WrappedAudioContext = function () {
+					var ctx = new (Function.prototype.bind.apply(NativeAC, [null].concat(Array.prototype.slice.call(arguments))))();
+					window.__echoAudioContexts.push(ctx);
+					return ctx;
+				};
+				WrappedAudioContext.prototype = NativeAC.prototype;
+				try {
+					window.AudioContext = WrappedAudioContext;
+					if (!window.AudioContext) window.AudioContext = WrappedAudioContext;
+					window.webkitAudioContext = WrappedAudioContext;
+				} catch (e) { /* keep the native constructor if the browser locks it */ }
+			}
+			window.__echoUnlockAudio = function () {
+				for (var i = 0; i < window.__echoAudioContexts.length; i++) {
+					try {
+						var ctx = window.__echoAudioContexts[i];
+						if (ctx && ctx.state !== 'running' && typeof ctx.resume === 'function') {
+							var p = ctx.resume();
+							if (p && typeof p.catch === 'function') p.catch(function () {});
+						}
+					} catch (e) { /* ignore */ }
+				}
+			};
+			var unlock = function () {
+				window.__echoUnlockAudio();
+			};
+			try {
+				['pointerdown', 'touchstart', 'mousedown', 'keydown'].forEach(function (name) {
+					window.addEventListener(name, unlock, { capture: true, passive: true });
+				});
+			} catch (e) {}
+		})();
+	</script>
+</head>
+<body>
+	<canvas id="canvas" tabindex="0">
+		Your browser does not support the canvas tag.
+	</canvas>
+	<noscript>Your browser does not support JavaScript.</noscript>
+
+	<div id="loading" role="status" aria-live="polite">
+		<div class="loading-frame">
+			<p class="kicker">An offline HD-2D JRPG</p>
+			<h1>Project Echo</h1>
+			<p class="tagline">A vertical slice &middot; played in your browser, saved on your device</p>
+			<div class="loading-rule"></div>
+			<div class="progress-row">
+				<div class="progress-track"><div id="progress-fill"></div></div>
+				<span id="progress-text">0%</span>
+			</div>
+			<p id="progress-status">Unpacking the bell tower&hellip;</p>
+			<p class="loading-note">No network connection is needed after loading &middot; <button type="button" class="credits-link" id="credits-open">Credits &amp; licences</button></p>
+		</div>
+	</div>
+
+	<button type="button" id="fullscreen-btn" title="Toggle fullscreen" aria-label="Toggle fullscreen">
+		<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+			<path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>
+		</svg>
+	</button>
+
+	<div id="notice" role="alert">
+		<div class="notice-box">
+			<h2>Project Echo could not start</h2>
+			<p id="notice-text"></p>
+		</div>
+	</div>
+
+	<div id="credits" role="dialog" aria-modal="true" aria-labelledby="credits-title">
+		<div class="credits-panel">
+			<h2 id="credits-title">Credits &amp; licences</h2>
+			<p class="muted">Project Echo is an offline, single-player vertical slice. Thanks to everyone whose open work made it possible.</p>
+			<h3>Engine &amp; addons</h3>
+			<ul>
+				<li>Godot Engine 4.8 &mdash; Godot contributors (MIT)</li>
+				<li>Phantom Camera 0.12.1.1 &mdash; Marcus Skov (MIT)</li>
+				<li>Dialogue Manager 4.2.0 &mdash; Nathan Hoad (MIT)</li>
+			</ul>
+			<h3>3D model kits (CC0 1.0)</h3>
+			<ul>
+				<li>KayKit Medieval Hexagon Pack 1.0, KayKit Halloween Bits 1.0, KayKit City Builder Bits 1.0 &mdash; Kay Lousberg (www.kaylousberg.com)</li>
+				<li>KayKit Dungeon Remastered 1.0 &mdash; Kay Lousberg</li>
+			</ul>
+			<h3>Music (CC0 1.0)</h3>
+			<ul>
+				<li>&ldquo;Where Time Stands Still&rdquo;, &ldquo;Home Town&rdquo;, &ldquo;Catacombs&rdquo;, &ldquo;Epic Boss Battle&rdquo; &mdash; Juhani Junkala (SubspaceAudio)</li>
+				<li>&ldquo;Fighting is not an option&rdquo; &mdash; Cleyton Kauffman</li>
+				<li>&ldquo;Victory Fanfare Short&rdquo; &mdash; cynicmusic</li>
+			</ul>
+			<h3>Sound &amp; art</h3>
+			<ul>
+				<li>Battle sound effects &mdash; Project Echo (original, procedurally generated)</li>
+				<li>Character sprites, portraits, UI and title art &mdash; Project Echo (original)</li>
+			</ul>
+			<h3>Privacy</h3>
+			<p>This build makes no network requests, has no analytics or accounts, and stores saves and settings only in your browser (IndexedDB) on this device.</p>
+			<div class="credits-actions">
+				<button type="button" class="pill-button" id="credits-close">Back</button>
+			</div>
+		</div>
+	</div>
+
+	<script src="index.js"></script>
+	<script>
+		const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":18324500,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+		const GODOT_THREADS_ENABLED = false;
+
+		// Debug web builds (head_include sets window.ECHO_ALLOW_URL_ARGS) accept `?args=--story=town`.
+		// Release shells never forward URL arguments and GDScript's DevFlags also ignores them in release.
+		if (window.ECHO_ALLOW_URL_ARGS === true) {
+			try {
+				const rawArgs = new URLSearchParams(window.location.search).get('args');
+				if (rawArgs && rawArgs.trim()) {
+					const extraArgs = rawArgs.trim().split(/\s+/);
+					GODOT_CONFIG.args = (GODOT_CONFIG.args || []).concat(['--'], extraArgs);
+					console.log('[Project Echo] debug web args: ' + extraArgs.join(' '));
+				}
+			} catch (e) { console.warn('Could not parse ?args=', e); }
+		}
+
+		window.echoEngine = new Engine(GODOT_CONFIG);
+		const engine = window.echoEngine;
+
+
+
+		// --- Loading / credits / fullscreen UI ------------------------------------------------
+		(function () {
+			const loading = document.getElementById('loading');
+			const fill = document.getElementById('progress-fill');
+			const text = document.getElementById('progress-text');
+			const status = document.getElementById('progress-status');
+			const notice = document.getElementById('notice');
+			const noticeText = document.getElementById('notice-text');
+			const credits = document.getElementById('credits');
+			const fullscreenBtn = document.getElementById('fullscreen-btn');
+			let finished = false;
+
+			function setProgress(current, total) {
+				if (current > 0 && total > 0) {
+					const pct = Math.max(0, Math.min(100, Math.round((current / total) * 100)));
+					fill.style.width = pct + '%';
+					text.textContent = pct + '%';
+					if (pct >= 100) status.textContent = 'Lighting the lamps\u2026';
+					else if (pct >= 70) status.textContent = 'Loading the Undercistern\u2026';
+					else if (pct >= 30) status.textContent = 'Tuning the bell\u2026';
+				} else {
+					status.textContent = 'Unpacking the bell tower\u2026';
+				}
+			}
+
+			function showNotice(message) {
+				noticeText.textContent = message;
+				notice.classList.add('visible');
+			}
+
+			function openCredits() {
+				credits.classList.add('visible');
+				document.getElementById('credits-close').focus();
+			}
+			function closeCredits() {
+				credits.classList.remove('visible');
+				window.__echoUnlockAudio();
+			}
+			document.getElementById('credits-open').addEventListener('click', openCredits);
+			document.getElementById('credits-close').addEventListener('click', closeCredits);
+			credits.addEventListener('click', function (ev) {
+				if (ev.target === credits) closeCredits();
+			});
+			window.addEventListener('keydown', function (ev) {
+				if (ev.key === 'Escape' && credits.classList.contains('visible')) closeCredits();
+			});
+
+			function updateFullscreenButton() {
+				const active = !!(document.fullscreenElement || document.webkitFullscreenElement);
+				fullscreenBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+				fullscreenBtn.title = active ? 'Exit fullscreen' : 'Toggle fullscreen';
+				fullscreenBtn.setAttribute('aria-label', fullscreenBtn.title);
+			}
+			window.echoToggleFullscreen = function () {
+				const root = document.documentElement;
+				const active = !!(document.fullscreenElement || document.webkitFullscreenElement);
+				try {
+					if (active) {
+						const exit = document.exitFullscreen || document.webkitExitFullscreen;
+						if (exit) {
+							const p = exit.call(document);
+							if (p && p.catch) p.catch(function () {});
+						}
+					} else {
+						const request = root.requestFullscreen || root.webkitRequestFullscreen;
+						if (request) {
+							const p = request.call(root, { navigationUI: 'hide' });
+							if (p && p.catch) p.catch(function (err) { console.warn('Fullscreen request failed', err); });
+						}
+					}
+				} catch (e) { console.warn('Fullscreen toggle failed', e); }
+				setTimeout(updateFullscreenButton, 120);
+			};
+			fullscreenBtn.addEventListener('click', function () {
+				window.__echoUnlockAudio();
+				window.echoToggleFullscreen();
+			});
+			window.echoSetFullscreenButtonVisible = function (visible) {
+				fullscreenBtn.style.display = visible ? '' : 'none';
+			};
+			document.addEventListener('fullscreenchange', updateFullscreenButton);
+			document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
+			updateFullscreenButton();
+
+			const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+			if (missing.length !== 0) {
+				showNotice('This browser is missing features required to run Project Echo:\n' + missing.join('\n'));
+				return;
+			}
+			setProgress(0, 0);
+			engine.startGame({
+				onProgress: function (current, total) {
+					if (!finished) setProgress(current, total);
+				},
+			}).then(function () {
+				finished = true;
+				fill.style.width = '100%';
+				text.textContent = '100%';
+				loading.classList.add('is-hidden');
+				setTimeout(function () { loading.style.display = 'none'; }, 650);
+				fullscreenBtn.classList.add('ready');
+				window.__echoReady = true;
+				window.__echoUnlockAudio();
+			}, function (err) {
+				console.error(err);
+				const message = (err && err.message) ? err.message : String(err);
+				showNotice(message || 'An unknown error occurred while starting the game.');
+			});
+		}());
+	</script>
+</body>
+</html>
+

@@ -307,6 +307,25 @@
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 
 	<script>
+		// Cap the pixel ratio Godot sees at 2: phones report 3, which would render 9x the CSS pixels.
+		// With allow_hidpi on, 2x keeps text and pixel art sharp at a frame rate phones can hold.
+		(function () {
+			var MAX_DPR = 2;
+			var desc = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio')
+				|| Object.getOwnPropertyDescriptor(Window.prototype, 'devicePixelRatio');
+			var readNative = function () {
+				if (desc && desc.get) { return desc.get.call(window); }
+				return (desc && typeof desc.value === 'number') ? desc.value : 1;
+			};
+			try {
+				Object.defineProperty(window, 'devicePixelRatio', {
+					configurable: true,
+					get: function () { return Math.min(MAX_DPR, readNative() || 1); },
+				});
+			} catch (e) { /* leave the native ratio if the browser refuses */ }
+		})();
+	</script>
+	<script>
 		// Capture every AudioContext the engine creates so the first tap/click/key can resume it.
 		// Browsers block audio autoplay until a user gesture; this unlocks music and SFX without a click.
 		(function () {
@@ -417,7 +436,7 @@
 
 	<script src="index.js"></script>
 	<script>
-		const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":18324500,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+		const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":18324548,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 		const GODOT_THREADS_ENABLED = false;
 
 		// Debug web builds (head_include sets window.ECHO_ALLOW_URL_ARGS) accept `?args=--story=town`.
